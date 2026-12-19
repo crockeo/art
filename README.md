@@ -2,4 +2,4 @@
 
 Doing a little visual art :)
 
-[](./assets/piet.png)
+[](https://github.com/crockeo/art/blob/main/assets/piet.png?raw=true)
