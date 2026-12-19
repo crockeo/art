@@ -21,7 +21,7 @@ pub fn main(init: std.process.Init) !void {
             var key_pressed: usize = 0;
             while (rl.getKeyPressed() == .g) key_pressed += 1;
             if (key_pressed > 0) {
-                try generateRectangles(init.gpa, &prng, &rectangles, 640, 480);
+                try generateScene(init.gpa, &prng, &rectangles, 640, 480);
             }
         }
 
@@ -36,7 +36,7 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
-fn generateRectangles(
+fn generateScene(
     gpa: std.mem.Allocator,
     prng: *std.Random.DefaultPrng,
     rectangles: *std.ArrayList(Rect),
@@ -45,7 +45,7 @@ fn generateRectangles(
 ) !void {
     rectangles.clearRetainingCapacity();
 
-    const initSize = mulTrunc(@min(screenWidth, screenHeight), randRang(prng, 0.25, 0.75));
+    const initSize = mulTrunc(@min(screenWidth, screenHeight), randRange(prng, 0.25, 0.5));
     try rectangles.append(gpa, .{
         .color = PietColor.random(prng).raylibColor(),
         .x = @divTrunc(screenWidth, 2),
@@ -62,20 +62,35 @@ fn generateRectangles(
             &.{ SideV.top, SideV.bottom, SideV.top, SideV.bottom },
         ) |side_h, side_v| {
             const pos = rect.corner(side_h, side_v);
-            const ratio = prng.random().float(f32) / 2.5 + 0.2;
-            const sizeF: f32 = @floatFromInt(rect.width);
-
-            const new_size: i32 = @trunc(sizeF * ratio);
-            if (new_size == 0) break;
-            try rectangles.append(
-                gpa,
-                .fromPos(PietColor.random(prng).raylibColor(), pos, new_size, new_size),
-            );
+            const newRect = generateRectangle(prng, pos, rect.width, rect.height);
+            if (newRect.width < 4 or newRect.height < 4) break;
+            try rectangles.append(gpa, newRect);
         }
     }
 }
 
-fn randRang(prng: *std.Random.DefaultPrng, low: f32, high: f32) f32 {
+fn generateRectangle(
+    prng: *std.Random.DefaultPrng,
+    pos: Vec2,
+    parentWidth: i32,
+    parentHeight: i32,
+) Rect {
+    const averageSize = blk: {
+        const sumSize = parentWidth + parentHeight;
+        const sumSizeF: f32 = @floatFromInt(sumSize);
+        break :blk sumSizeF / 2.0;
+    };
+    const width: i32 = @trunc(averageSize * randRange(prng, 0.2, 0.75));
+    const height: i32 = @trunc(averageSize * randRange(prng, 0.2, 0.75));
+    return .fromPos(
+        PietColor.random(prng).raylibColor(),
+        pos,
+        width,
+        height,
+    );
+}
+
+fn randRange(prng: *std.Random.DefaultPrng, low: f32, high: f32) f32 {
     return prng.random().float(f32) * (high - low) + low;
 }
 
@@ -91,7 +106,7 @@ const Rect = struct {
     width: i32,
     height: i32,
 
-    fn fromPos(color: rl.Color, pos: Pos, width: i32, height: i32) Rect {
+    fn fromPos(color: rl.Color, pos: Vec2, width: i32, height: i32) Rect {
         return .{
             .color = color,
             .x = pos.x,
@@ -117,7 +132,7 @@ const Rect = struct {
         rl.drawRectangle(adjustedX, adjustedY, self.width, self.height, self.color);
     }
 
-    fn corner(self: Rect, side_h: SideH, side_v: SideV) Pos {
+    fn corner(self: Rect, side_h: SideH, side_v: SideV) Vec2 {
         return .{
             .x = self.x + side_h.sign() * @divTrunc(self.width, 2),
             .y = self.y + side_v.sign() * @divTrunc(self.height, 2),
@@ -125,7 +140,7 @@ const Rect = struct {
     }
 };
 
-const Pos = struct {
+const Vec2 = struct {
     x: i32,
     y: i32,
 };
